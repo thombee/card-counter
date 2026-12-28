@@ -17,7 +17,7 @@ export function kindOf(title, variant = '') {
   if (/team bag/.test(t)) return 'teambag';
   if (/bubble mailer|padded mailer/.test(t)) return /large|compostable|12\.5|(2[3-9]\d|3\d\d|4\d\d) ?(mm)? ?x|x ?(2[5-9]\d|3\d\d|4\d\d)|(8\.5|9\.5|10\.5|12|14)"? ?x/.test(t) ? null : 'mailer';
   if (/label/.test(t) && /4"? ?x ?6|100 ?(mm)? ?x ?150/.test(t)) return 'label';
-  if (/(penny|soft|economical).{0,30}sleeve|sleeve.{0,20}penny/.test(t) && !/11"|8-1|8\.5|5"|thick|tag |jumbo|mini|oversize|perfect|tall|inner|7"/.test(t)) return 'sleeve';
+  if (/(penny|soft|economical).{0,30}sleeve|sleeve.{0,20}penny/.test(t) && !/11"|8-1|8\.5|5"|thick|tag |jumbo|mini|oversize|perfect|tall|inner|7"|\b[4-9]"? ?x ?\d/.test(t)) return 'sleeve';
   if (/clear sleeves.{0,30}standard size/.test(t)) return 'sleeve';
   return null;
 }
