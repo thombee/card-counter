@@ -1,0 +1,11 @@
+{
+  "name": "card-counter",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "data": "node scripts/sync-prices.mjs && node scripts/sync-supplies.mjs",
+    "build": "node scripts/build.mjs"
+  }
+}

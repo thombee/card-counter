@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Card Counter</title>
+<meta name="description" content="Price a card listing, work out what to offer, track your real profit and catch sales on shipping supplies.">
+<meta property="og:title" content="Card Counter">
+<meta property="og:description" content="Price a card listing, work out what to offer, track your real profit and catch sales on shipping supplies.">
+<meta property="og:image" content="https://thombee.github.io/card-counter/icons/share.png">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' https: data:; style-src 'self' 'unsafe-inline'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#14181f">
+<link rel="icon" href="favicon.ico" sizes="32x32"><link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png"><link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="top"><a class="brand" href="#deals"><img src="icons/icon.svg" alt="" width="30" height="30">Card Counter</a>
+<nav aria-label="Main">
+<a href="#deals" data-tab="deals"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="11" height="15" rx="2"/><path d="M9 5l1-2 10 3-3.5 13-2.5-.7"/></svg>Deals</a>
+<a href="#profit" data-tab="profit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11M10 20V4M16 20v-7M21 20H3"/></svg>Profit</a>
+<a href="#supplies" data-tab="supplies"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h18v12H3zM3 7l9 7 9-7"/></svg>Supplies</a>
+<a href="#setup" data-tab="setup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M18 7h2M4 17h2M11 17h9"/><circle cx="15.5" cy="7" r="2.3"/><circle cx="8.5" cy="17" r="2.3"/></svg>Setup</a>
+</nav></header>
+<div id="demo" hidden><span>You’re looking at example numbers.</span><button class="link" data-act="demo-off">Go back to mine</button></div>
+<main id="view" tabindex="-1"><p class="wait">Loading…</p></main>
+<dialog id="dlg"></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+<noscript><p class="wait">Card Counter needs JavaScript turned on.</p></noscript>
+<script type="module" src="app.js"></script>
+</body>
+</html>

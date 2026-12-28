@@ -1,0 +1,9 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Card Counter</title>
+<style>:root{color-scheme:light dark}body{width:310px;margin:0;padding:16px;font:15px/1.45 system-ui,sans-serif;display:grid;gap:12px;background:light-dark(#fff,#191d24);color:light-dark(#14181f,#eef1f5)}h1{font-size:17px;margin:0}p{margin:0}.m{color:light-dark(#59626f,#a0a9b6);font-size:13px}button,select{font:inherit;min-height:38px;border-radius:8px;padding:6px 12px;border:1px solid #8b95a3;background:transparent;color:inherit}button{font-weight:600;cursor:pointer}button.go{background:light-dark(#14181f,#eef1f5);color:light-dark(#fff,#14181f)}label{display:flex;gap:9px;align-items:center}hr{width:100%;border:0;border-top:1px solid #8b95a355;margin:0}code{background:#8b95a333;padding:3px 6px;border-radius:5px;font-size:12px;overflow-wrap:anywhere}.w{background:#ffd93b;color:#14181f;border-radius:8px;padding:9px 11px;font-size:13px}[hidden]{display:none!important}:focus-visible{outline:3px solid #4b7bff;outline-offset:2px}</style>
+<h1>Card Counter</h1><p id="s">Loading…</p>
+<div id="w" hidden style="display:grid;gap:10px"><hr><p id="ws"></p>
+<label id="ev">Check every <select id="every"><option value="20">20 minutes</option><option value="30" selected>30 minutes</option><option value="60">hour</option></select></label>
+<p class="w" id="risk">Facebook’s rules don’t allow automated browsing, and it could limit your account for this. Your computer has to stay on with the tab open.</p>
+<button id="wb"></button>
+<label><input type="checkbox" id="ph"> Send alerts to my phone too</label><p class="m" id="pt" hidden>In the free ntfy app, press + and enter:<br><code id="topic"></code> <button id="cp" style="min-height:30px;padding:2px 9px">Copy</button><br>Alerts pass through ntfy.sh.</p></div>
+<hr><button id="app">Open Card Counter</button><script type="module" src="popup.js"></script></html>

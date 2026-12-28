@@ -1,0 +1,36 @@
+name: Update prices and publish
+on:
+  push: { branches: [main] }
+  schedule: [{ cron: '23 */3 * * *' }]
+  workflow_dispatch:
+permissions: { contents: write, pages: write, id-token: write }
+concurrency: { group: publish, cancel-in-progress: false }
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: { name: github-pages, url: '${{ steps.deploy.outputs.page_url }}' }
+    env:
+      LIVE_DATA_URL: https://thombee.github.io/card-counter/data/
+      SITE_URL: https://thombee.github.io/card-counter/
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      - run: npm test
+      - name: Card prices (rebuilt only when the source has new ones)
+        run: node scripts/sync-prices.mjs || node scripts/sync-prices.mjs --keep
+      - name: Supply prices and sale alerts
+        run: node scripts/sync-supplies.mjs
+        env: { SEND_ALERTS: '1' }
+      - run: node scripts/build.mjs
+      - uses: actions/upload-pages-artifact@v5
+        with: { path: site }
+      - id: deploy
+        uses: actions/deploy-pages@v5
+      - name: Remember supply prices
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add state && git diff --cached --quiet && exit 0
+          git commit -qm 'Record supply prices' && git pull -q --rebase && git push -q

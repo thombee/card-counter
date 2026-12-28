@@ -1,0 +1,16 @@
+{
+  "manifest_version": 3,
+  "name": "Card Counter for Marketplace",
+  "version": "1.0.0",
+  "description": "Shows what Pokémon cards are worth while you browse Facebook Marketplace.",
+  "icons": { "48": "icons/48.png", "128": "icons/128.png" },
+  "action": { "default_popup": "popup.html", "default_icon": "icons/48.png" },
+  "background": { "service_worker": "background.js", "type": "module" },
+  "permissions": ["storage", "alarms", "notifications"],
+  "host_permissions": ["https://www.facebook.com/*", "https://thombee.github.io/*", "https://ntfy.sh/*"],
+  "content_scripts": [
+    { "matches": ["https://www.facebook.com/*"], "js": ["content.js"], "css": ["content.css"], "run_at": "document_idle" },
+    { "matches": ["https://thombee.github.io/card-counter/*"], "js": ["bridge.js"], "run_at": "document_idle" }
+  ],
+  "minimum_chrome_version": "110"
+}
