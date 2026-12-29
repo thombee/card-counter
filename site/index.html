@@ -8,7 +8,7 @@
 <meta property="og:title" content="Card Counter">
 <meta property="og:description" content="Price a card listing, work out what to offer, track your real profit and catch sales on shipping supplies.">
 <meta property="og:image" content="https://thombee.github.io/card-counter/icons/share.png">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' https: data:; style-src 'self' 'unsafe-inline'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' https: data:; style-src 'self' 'unsafe-inline'; connect-src 'self' https://relay.t3.codes; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#14181f">
 <link rel="icon" href="favicon.ico" sizes="32x32"><link rel="icon" href="icons/icon.svg" type="image/svg+xml">
@@ -22,8 +22,9 @@
 <a href="#profit" data-tab="profit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11M10 20V4M16 20v-7M21 20H3"/></svg>Profit</a>
 <a href="#supplies" data-tab="supplies"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h18v12H3zM3 7l9 7 9-7"/></svg>Supplies</a>
 <a href="#setup" data-tab="setup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M18 7h2M4 17h2M11 17h9"/><circle cx="15.5" cy="7" r="2.3"/><circle cx="8.5" cy="17" r="2.3"/></svg>Setup</a>
-</nav></header>
+</nav><button class="btn sm fb" hidden data-act="feedback"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg>Feedback</button></header>
 <div id="demo" hidden><span>You’re looking at example numbers.</span><button class="link" data-act="demo-off">Go back to mine</button></div>
+<div id="news" hidden></div>
 <main id="view" tabindex="-1"><p class="wait">Loading…</p></main>
 <dialog id="dlg"></dialog>
 <div id="toast" role="status" aria-live="polite"></div>

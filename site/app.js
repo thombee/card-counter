@@ -4,6 +4,7 @@ import { readExport, applyImport, totals, linkSale, unlinkSale, buyDeal, uid } f
 import { KINDS } from './lib/supplies.js';
 import { REGIONS, TOPIC } from './lib/stores.js';
 import { toCSV } from './lib/csv.js';
+import { MAX_CHARS, PUSH_KEY, hookFrom, codeFrom, linkCode } from './lib/feedback.js';
 import { exampleDb, EXAMPLES } from './lib/example.js';
 
 const KEY = 'card-counter:v1', $ = s => document.querySelector(s), view = $('#view'), dlg = $('#dlg');
@@ -210,7 +211,7 @@ function setupView() {
 <section class="box stack"><h2>You</h2><div class="grid2"><label class="f">Country<select data-ch="region">${Object.entries(REGION_NAME).map(([k, v]) => `<option value="${k}" ${k === s.region ? 'selected' : ''}>${v}</option>`).join('')}</select></label><label class="f">Currency<select data-ch="currency">${['USD', 'AUD', 'NZD', 'CAD', 'GBP', 'EUR'].map(c => `<option ${c === s.currency ? 'selected' : ''}>${c}</option>`).join('')}</select></label></div>${s.currency !== 'USD' ? `<p class="small mute">TCGplayer prices are in US dollars. They’re converted at ${meta.fx[s.currency] ? `1 USD = ${meta.fx[s.currency].toFixed(2)} ${s.currency}` : 'today’s rate'}.</p>` : ''}</section>
 <section class="box stack"><h2>Your offers</h2><p class="small mute">Percent of market price.</p><div class="grid3">${n('open', 'Open at')}${n('target', 'Aim for')}${n('max', 'Stop at')}</div><details><summary>Condition and bulk</summary><p class="small mute">How much of the Near Mint price a card is worth. These are rough guides, so set your own.</p><div class="grid3" style="margin-top:10px">${CONDITIONS.slice(1).map(k => `<label class="f">${COND[k]} %<input data-ch="cond-set" data-k="${k}" inputmode="decimal" value="${Math.round(s.cond[k] * 100)}"></label>`).join('')}${n('bulk', 'Bulk, each')}</div></details></section>
 <section class="box stack"><h2>Selling costs</h2><p class="small mute">Used for estimates when a file doesn’t include the real fees. These start at typical US rates, so change them to match yours.</p><div class="grid2">${n('feePct', 'eBay fee %')}${n('feeFixed', 'eBay fee per order')}${n('shopPct', 'Shopify payment fee %')}${n('shopFixed', 'Shopify fee per order')}${n('post', 'Postage per order')}</div></section>
-<section class="box stack"><h2>Your data</h2><p class="small">Everything you enter stays in this browser. It isn’t sent anywhere, so it won’t show up on your other devices. Make a backup now and then.</p><div class="row"><button class="btn" data-act="backup">Save a backup</button><label class="btn" tabindex="0">Restore a backup<input type="file" accept=".json,application/json" data-ch="restore" hidden></label><button class="link bad" data-act="wipe">Erase everything</button></div></section></div>
+<section class="box stack"><h2>Your data</h2><p class="small">Everything you enter stays in this browser. Only feedback you choose to send leaves it, so your numbers won’t show up on your other devices. Make a backup now and then.</p><div class="row"><button class="btn" data-act="backup">Save a backup</button><label class="btn" tabindex="0">Restore a backup<input type="file" accept=".json,application/json" data-ch="restore" hidden></label><button class="link bad" data-act="wipe">Erase everything</button></div></section></div>
 <div class="stack"><section class="box stack" id="setup-helper"><div class="row between"><h2>Marketplace helper</h2>${has ? '<span class="tag g">Installed</span>' : ''}</div><p>Shows what each card is worth on Facebook Marketplace as you scroll, and marks the ones in your price range. Works in Chrome, Edge or Brave on a computer.</p>
 <a class="btn main" style="justify-self:start" href="card-counter-extension.zip" download>Download the helper</a>
 <ol class="steps"><li>Unzip the file and keep the folder somewhere safe.</li><li>Go to <code>chrome://extensions</code> <button class="btn sm" data-act="copy" data-t="chrome://extensions">Copy</button> and turn on <b>Developer mode</b>, top right.</li><li>Press <b>Load unpacked</b> and choose the folder.</li><li>Search Marketplace for “pokemon cards”. Prices appear on the photos.</li></ol>
@@ -281,6 +282,80 @@ const acts = {
   backup() { download(`card-counter-backup-${today()}.json`, JSON.stringify(mine === db || demo ? mine : db), 'application/json'); toast('Backup saved'); },
   async wipe() { if (await ask('<h2>Erase everything?</h2><p>Your deals, stock, sales and settings in this browser will be gone. Save a backup first if you might want them.</p><div class="row"><button class="btn main" value="ok">Erase everything</button><button class="btn" value="">Keep it</button></div>')) { demo = false; db = mine = blank(); save(); render(); toast('Erased'); } },
 };
+/* ---------- Feedback: talk or type, sent only from a personal link ---------- */
+const FB = 'card-counter:feedback', Speech = window.SpeechRecognition || window.webkitSpeechRecognition; let rec = null, sending = false;
+const draftNote = v => { try { if (v === undefined) return localStorage.getItem(FB) || ''; v ? localStorage.setItem(FB, v) : localStorage.removeItem(FB); } catch { /* private mode */ } return ''; };
+function hush() { const r = rec; rec = null; if (r) { r.onend = r.onresult = r.onerror = null; try { r.stop(); } catch { /* already stopped */ } } const b = $('#talk'); if (b) { b.setAttribute('aria-pressed', 'false'); b.lastChild.textContent = $('#note').value ? 'Keep talking' : 'Start talking'; $('#heard').textContent = ''; } }
+function listen() {
+  const box = $('#note'), say = t => { if ($('#heard')) $('#heard').textContent = t; }; let base = box.value.trim(), quick = 0, began = 0;
+  const r = rec = new Speech(); r.lang = navigator.language || 'en-US'; r.interimResults = true; r.continuous = !/Android/i.test(navigator.userAgent); // Android repeats itself in continuous mode
+  r.onresult = e => { const t = [...e.results].map(x => x[0].transcript.trim()).filter(Boolean).join(' '); box.value = [base, t].filter(Boolean).join(' ').slice(0, MAX_CHARS); box.scrollTop = box.scrollHeight; draftNote(box.value); };
+  r.onerror = e => { if (e.error === 'no-speech' || e.error === 'aborted') return; hush(); say(e.error === 'not-allowed' ? 'The microphone is blocked for this site. Type here, or use the microphone on your keyboard.' : 'Voice isn’t working in this browser. Type here, or use the microphone on your keyboard.'); };
+  r.onend = () => { if (rec !== r) return; base = box.value.trim(); quick = Date.now() - began < 500 ? quick + 1 : 0; if (quick > 3) { hush(); return say('Voice keeps stopping. Type here, or use the microphone on your keyboard.'); } go2(); };
+  const go2 = () => { began = Date.now(); try { r.start(); } catch { hush(); } };
+  $('#talk').setAttribute('aria-pressed', 'true'); $('#talk').lastChild.textContent = 'Stop'; say('Listening. Take your time, pauses are fine.'); go2();
+}
+const HOOK = 'card-counter:hook', LAST = 'card-counter:last-note', SEEN = 'card-counter:seen', keep = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch { /* private mode */ } return null; };
+const hook = () => { const c = keep(HOOK); return c && hookFrom(c); }, myLink = () => `${location.origin}${location.pathname}#friend=${codeFrom(hook())}`;
+const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true, isApple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+const canPush = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window, showFeedback = () => { $('.fb').hidden = !hook() && !standalone; };
+// Some browsers never answer a subscribe request, so give up after 10 seconds instead of leaving the person stuck.
+const pushAddress = () => Promise.race([subscribe(), new Promise((_, no) => setTimeout(no, 10000, new Error('push timed out')))]);
+async function subscribe() {
+  const reg = await navigator.serviceWorker.register('sw.js'); await navigator.serviceWorker.ready;
+  const key = Uint8Array.from(atob(PUSH_KEY.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+  return (await reg.pushManager.getSubscription() || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key })).endpoint;
+}
+async function deliver(push) {
+  const text = draftNote().trim(); if (sending || !text) return; sending = true; dlg.querySelectorAll('button').forEach(b => { b.disabled = true; });
+  try {
+    // The hook doesn't let a page read its reply, so this only throws when the message couldn't leave. Hence the saved copy.
+    await fetch(hook(), { method: 'POST', mode: 'no-cors', referrerPolicy: 'no-referrer', body: JSON.stringify({ app: 'card-counter', id: uid() + uid(), text, page: ui.tab, device: `${navigator.userAgent} ${innerWidth}x${innerHeight} ${db.settings.region}`, ...(push ? { push } : {}) }), signal: AbortSignal.timeout(20000) });
+    keep(LAST, text); draftNote(''); sending = false;
+    open(`<h2>Sent, thank you!</h2><p>${push ? 'You’ll get one notification when your fixes are live. You can close this page.' : 'Work on it starts now. When something changes, you’ll see a note here the next time you open Card Counter.'}</p><p class="mute">Thought of something else? Send as many as you like.</p><div class="row"><button class="btn main" value="">Done</button></div>`);
+  } catch { sending = false; acts.feedback(); $('#heard').textContent = 'That didn’t send. Your notes are saved, so check your connection and try again.'; }
+}
+Object.assign(acts, {
+  feedback() {
+    if (!hook()) return open(`<h2>Add your personal link</h2><p>Paste the link you were sent, once, so your feedback reaches the right place.</p><label class="f">Your link<input id="mylink" autocomplete="off" placeholder="https://thombee.github.io/card-counter/#friend=…"></label><p id="heard" class="small warn" role="status"></p><div class="row"><button class="btn main" type="button" data-act="save-link">Continue</button><button class="btn" value="">Not now</button></div>`);
+    const last = keep(LAST);
+    open(`<h2>Brain dump time</h2><p>Say everything on your mind, in any order. Rambling is good, and small annoyances count. Your notes go straight to being fixed.</p>
+<ul class="asks small mute"><li>What were you trying to do?</li><li>What was confusing, slow or wrong?</li><li>Which card or price looked off?</li><li>What would make you use this every day?</li></ul>
+${Speech ? '<button class="btn main talk" type="button" id="talk" data-act="talk" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg><span></span>Start talking</button>' : ''}<p id="heard" class="small" role="status">${Speech ? '' : 'Tip: tap the microphone on your keyboard to talk instead of typing.'}</p>
+<label class="f">Your notes<textarea id="note" rows="6" maxlength="${MAX_CHARS}" placeholder="${Speech ? 'Your words appear here. You can type too.' : 'Type or dictate anything'}">${esc(draftNote())}</textarea></label>
+<div class="row"><button class="btn" type="button" id="send" data-act="send-note">Send it</button><button class="btn" value="">Not now</button>${last && !draftNote() ? '<button class="link small" type="button" data-act="last-note">Bring back my last notes</button>' : ''}</div>
+<p class="small mute">Sent with the page you’re on and your browser type. None of your sales or stock is included.${Speech ? ' Your browser turns speech into text, which may use Google or Apple.' : ''}</p>`);
+    $('#note').addEventListener('input', e => { if (rec) hush(); draftNote(e.target.value); }); $('#talk')?.focus();
+  },
+  talk() { rec ? hush() : listen(); }, 'last-note'(b) { $('#note').value = keep(LAST) || ''; draftNote($('#note').value); b.remove(); },
+  'save-link'() { const v = $('#mylink').value, c = linkCode(v); if (!c || !hookFrom(c)) { $('#heard').textContent = 'That doesn’t look like your personal link. Copy the whole thing and try again.'; return; } keep(HOOK, c); acts.feedback(); },
+  async 'send-note'() {
+    hush(); const text = $('#note').value.trim(); if (text.length < 3) { $('#heard').textContent = 'Say or type something first.'; return; } draftNote(text);
+    if (canPush && Notification.permission === 'granted') return deliver(await pushAddress().catch(() => null));
+    if (canPush && Notification.permission === 'default') return open(`<h2>Want to know when it’s fixed?</h2><p>I can send a notification to this ${/Mobi|Android|iPhone|iPad/.test(navigator.userAgent) ? 'phone' : 'computer'} when the changes from your feedback are live, even if this page is closed.</p>
+<ol class="steps"><li>Press the button below.</li><li>Your browser asks if Card Counter can send notifications. Choose <b>Allow</b>.</li></ol><p class="note">You’ll only hear about your fixes. No ads or reminders, and you can turn it off in your browser any time.</p><p id="heard" class="small" role="status"></p>
+<div class="stack gap8"><button class="btn main talk" type="button" data-act="notify-yes">Tell me when it’s fixed</button><button class="btn" type="button" data-act="notify-no">No thanks, just send it</button></div>`);
+    if (!canPush && isApple && !standalone) return open(`<h2>Want to know when it’s fixed?</h2><p>iPhones and iPads only allow notifications from apps on the Home Screen. It takes a minute:</p>
+<ol class="steps"><li>Copy your personal link. <button class="btn sm" type="button" data-act="copy-link">Copy</button></li><li>Tap <b>Share</b>, then <b>Add to Home Screen</b>.</li><li>Open Card Counter from your Home Screen, tap <b>Feedback</b> and paste the link.</li><li>Send your notes there, and choose <b>Allow</b> when asked.</li></ol><p class="note">The Home Screen app starts empty. To bring your deals and sales over, use Save a backup in Setup, then Restore a backup in the app.</p>
+<div class="stack gap8"><button class="btn main" type="button" data-act="notify-no">Skip this and send now</button><button class="btn" type="button" data-act="copy-note">Copy my notes to paste there</button></div>`);
+    return deliver(null);
+  },
+  async 'notify-yes'() {
+    $('#heard').textContent = 'Choose Allow in the box your browser is showing.'; const p = await Notification.requestPermission();
+    if (p === 'granted') { if ($('#heard')) $('#heard').textContent = 'Turning notifications on…'; const to = await pushAddress().catch(() => null); if (to) return deliver(to); if ($('#heard')) { $('#heard').textContent = 'Notifications didn’t turn on in this browser. You can still send your notes, and you’ll see what changed here next time.'; $('[data-act=notify-yes]')?.remove(); } return; }
+    if (!$('#heard')) return; $('#heard').textContent = p === 'denied' ? 'Notifications are blocked for this site. To change that, open the icon beside the web address, allow notifications, then try again. Or send without them.' : 'You closed the question. Press the button to see it again, or send without notifications.';
+  },
+  'notify-no'() { deliver(null); }, 'copy-link'() { copy(myLink()); }, 'copy-note'() { copy(draftNote()); },
+  'news-ok'() { keep(SEEN, news[0].id); $('#news').hidden = true; },
+});
+let news = [];
+async function showNews(force) {
+  try { news = (await fetch(`updates.json?t=${Date.now()}`, { cache: 'no-store' }).then(r => r.json())).filter(u => u?.id && u.text); } catch { return; }
+  const at = keep(SEEN), n = news.findIndex(u => u.id === at); if (!news.length || !hook() && !force) return; const list = news.slice(0, force ? Math.max(n, 1) : n < 0 ? 3 : n); if (!list.length) return;
+  $('#news').innerHTML = `<div class="note g"><div><b>Fixed since your last visit</b>${list.map(u => `<div>${esc(u.text)}</div>`).join('')}</div><button class="btn sm" data-act="news-ok">Got it</button></div>`; $('#news').hidden = false;
+}
+navigator.serviceWorker?.addEventListener('message', e => { if (e.data === 'new') location.reload(); });
+dlg.addEventListener('close', () => { if (rec) hush(); });
 function demoOff() { db = mine; demo = false; }
 const changes = {
   ask(e) { db.draft.ask = parsePrice(e.value) ?? null; }, bulk(e) { db.draft.bulk = Math.max(0, Math.round(+e.value || 0)); },
@@ -309,13 +384,15 @@ function render() {
   view.innerHTML = { deals: dealsView, profit: profitView, supplies: suppliesView, setup: setupView }[ui.tab]();
 }
 function route() {
-  const h = decodeURIComponent(location.hash.slice(1));
+  const code = linkCode(location.hash); if (code) { if (hookFrom(code)) { keep(HOOK, code); toast('Your personal link works. Tap Feedback any time.'); } history.replaceState(null, '', '#deals'); } showFeedback();
+  if (location.hash === '#new') { history.replaceState(null, '', '#deals'); showNews(true); }
+  let h = ''; try { h = decodeURIComponent(location.hash.slice(1)); } catch { /* a broken link just opens Deals */ }
   if (h.startsWith('deal=')) { history.replaceState(null, '', '#deals'); ui.tab = 'deals'; try { const d = JSON.parse(h.slice(5)); if (db.draft) stashQuiet(); ui.edit = false; const url = /^https:\/\/(www|web|m)\.facebook\.com\/marketplace\//.test(d.url) ? d.url : null; if (typeof d.text === 'string') return void startDeal(d.text.slice(0, 5000), d.ask == null ? '' : String(d.ask), url); } catch { /* a broken link just opens Deals */ } }
   const [t, sub] = h.split('-'); ui.tab = ['deals', 'profit', 'supplies', 'setup'].includes(t) ? t : 'deals'; render();
   if (sub) document.getElementById(h)?.scrollIntoView(); else scrollTo(0, 0);
 }
 function stashQuiet() { const d = db.draft; const i = db.deals.findIndex(x => x.id === d.id), rec = { ...d, status: 'open', title: d.lines[0]?.text || plural(d.bulk, 'bulk card'), market: null }; if (index) { const m = mathOf(d); rec.title = dealName(d); rec.market = m.market; } if (i >= 0) db.deals[i] = { ...rec, market: rec.market ?? db.deals[i].market }; else db.deals.push(rec); db.draft = null; }
-window.addEventListener('hashchange', route); route();
+window.addEventListener('hashchange', route); route(); if ($('#news').hidden) showNews(false);
 needCards(false).then(() => ui.tab === 'setup' && !view.contains(document.activeElement) && render(), () => {});
 get('supplies.json').then(s => { supplies = s; }, () => { supErr = true; }).then(() => ui.tab === 'supplies' && render());
 new MutationObserver(() => ui.tab === 'setup' && render()).observe(document.documentElement, { attributes: true, attributeFilter: ['data-helper'] });

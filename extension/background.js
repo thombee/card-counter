@@ -41,14 +41,13 @@ chrome.alarms.onAlarm.addListener(async a => {
 });
 chrome.tabs.onRemoved.addListener(async id => { const { watch } = await store.get('watch'); if (watch?.tabId === id) stop(); });
 async function alertNew(tabId, items, results) {
-  const { watch, phone } = await store.get(['watch', 'phone']); if (!watch || watch.tabId !== tabId || !items.length) return;
+  const { watch } = await store.get('watch'); if (!watch || watch.tabId !== tabId || !items.length) return;
   const seen = new Set(watch.seen || []), fresh = items.filter(i => !seen.has(i.id)); fresh.forEach(i => seen.add(i.id));
   await store.set({ watch: { ...watch, pending: 0, ready: true, last: Date.now(), seen: [...seen].slice(-1500) } });
   if (!watch.ready) return; // the first look only learns what's already there
   for (const i of fresh.filter(i => results[i.id]?.tone === 'good').slice(0, 5)) {
     const r = results[i.id], url = `https://www.facebook.com/marketplace/item/${i.id}/`, title = `${r.asking}: ${r.name}`, message = `${r.pct}% of market (${r.market}). ${i.place || ''}`.trim();
     chrome.notifications.create(`item-${i.id}`, { type: 'basic', iconUrl: 'icons/128.png', title, message });
-    if (phone?.on) fetch('https://ntfy.sh/', { method: 'POST', body: JSON.stringify({ topic: phone.topic, title, message, click: url, tags: ['moneybag'] }) }).catch(() => {});
   }
 }
 chrome.notifications.onClicked.addListener(id => { const m = /^item-(\d+)$/.exec(id); if (m) chrome.tabs.create({ url: `https://www.facebook.com/marketplace/item/${m[1]}/` }); chrome.notifications.clear(id); });
@@ -59,7 +58,7 @@ chrome.runtime.onMessage.addListener((m, from, reply) => {
     if (m.type === 'open') { const d = { text: String(m.text).slice(0, 4000), ask: m.ask, url: m.url }; await chrome.tabs.create({ url: `${SITE}#deal=${encodeURIComponent(JSON.stringify(d))}` }); return true; }
     if (m.type === 'watch') { await store.set({ watch: { tabId: m.tabId, every: m.every, url: m.url, seen: [], ready: false, pending: 0 } }); chrome.action.setBadgeBackgroundColor({ color: '#ffd93b' }); chrome.action.setBadgeText({ text: 'ON' }); plan(m.every); await chrome.tabs.reload(m.tabId); return true; }
     if (m.type === 'stop') { await stop(); return true; }
-    if (m.type === 'status') { await fx(); return { ...(await store.get(['watch', 'phone'])), settings: await settings() }; }
+    if (m.type === 'status') { await fx(); return { ...(await store.get('watch')), settings: await settings() }; }
   })().then(v => reply({ ok: true, v }), e => reply({ ok: false, error: String(e.message || e) }));
   return true;
 });

@@ -35,8 +35,12 @@ input::placeholder,textarea::placeholder{color:var(--mute);opacity:.85}
 .btn:hover{background:var(--soft)}.btn.main{background:var(--btn);border-color:var(--btn);color:var(--btnink)}.btn.main:hover{opacity:.88}
 .btn.sm{min-height:36px;padding:6px 12px;font-size:.9rem}.btn:disabled{opacity:.5;cursor:default}
 .link{background:none;border:0;padding:6px 0;text-decoration:underline;text-underline-offset:3px;cursor:pointer;font-weight:570;min-height:32px}#demo .link,.seg+.link{white-space:nowrap}
-#demo{background:var(--sticker);color:#14181f;padding:8px 20px;display:flex;gap:14px;justify-content:center;align-items:center;font-weight:570}#demo[hidden]{display:none}
+#demo{background:var(--sticker);color:#14181f;padding:8px 20px;display:flex;gap:14px;justify-content:center;align-items:center;font-weight:570}#demo[hidden],#news[hidden],.fb[hidden]{display:none}
+#news{max-width:1120px;margin:18px auto 0;width:calc(100% - 32px)}#news .note{display:flex;gap:4px 16px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 .wait{padding:60px 0;text-align:center;color:var(--mute)}
+.fb{margin-left:12px;border-radius:9px}.fb svg,.talk svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}nav{margin-left:auto}
+.talk{min-height:56px;font-size:1.05rem}.talk[aria-pressed=true]{background:#bb2d26!important;border-color:#bb2d26!important;color:#fff!important}
+.asks{margin:0;padding-left:20px;display:grid;gap:3px}
 /* the price sticker: the one number to act on */
 .sticker{background:var(--sticker);color:#14181f;padding:14px 26px 12px;display:inline-grid;gap:0;justify-self:start;--r:5px;-webkit-mask:radial-gradient(circle var(--r) at 0 50%,#0000 98%,#000) 0 0/51% 14px repeat-y,radial-gradient(circle var(--r) at 100% 50%,#0000 98%,#000) 100% 0/51% 14px repeat-y;mask:radial-gradient(circle var(--r) at 0 50%,#0000 98%,#000) 0 0/51% 14px repeat-y,radial-gradient(circle var(--r) at 100% 50%,#0000 98%,#000) 100% 0/51% 14px repeat-y}
 .sticker span{font-weight:620;font-size:.95rem}.sticker b{font-size:3.3rem;line-height:1;font-weight:800;font-stretch:78%;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
