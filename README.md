@@ -28,6 +28,7 @@ python3 -m http.server -d site 8080
 | `site/lib/deal.js` | Parses listings, does the offer maths, picks the next message |
 | `site/lib/ledger.js` | File imports, stock, profit |
 | `site/lib/supplies.js`, `stores.js` | Recognises supplies, pack sizes and real sales; the list of stores |
+| `site/lib/costs.js` | Starting eBay, Shopify and postage costs for each country |
 | `site/lib/listing.js` | The label the extension shows on a photo |
 | `scripts/` | Data sync and build, run by `.github/workflows/update.yml` |
 | `state/supplies.json` | Price history, so a permanent "was" price isn't called a sale |
