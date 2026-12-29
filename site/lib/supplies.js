@@ -1,4 +1,5 @@
 // Works out what a supply listing is, how many are in the pack, and whether the price is really low.
+import { money } from './deal.js';
 export const KINDS = {
   toploader: { name: 'Toploaders', one: 'toploader', search: 'toploader OR title:"top loader"' },
   sleeve: { name: 'Penny sleeves', one: 'sleeve', search: 'title:penny* OR title:soft* OR title:"clear sleeves"' },
@@ -35,6 +36,9 @@ export function packCount(...texts) {
   }
   return null;
 }
+/** What one supply costs is typed and shown in the small coin of the store's currency, not the person's own. */
+export const smallCoin = cur => cur === 'GBP' ? { name: 'pence', mark: 'p' } : { name: 'cents', mark: 'c' };
+export const eachPrice = (n, cur) => n < 1 ? `${+(n * 100).toFixed(n < 0.1 ? 1 : 0)}${smallCoin(cur).mark}` : money(n, cur, { cents: true });
 export const DAY = 864e5;
 export const dayNumber = (d = Date.now()) => Math.floor(d / DAY);
 

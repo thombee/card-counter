@@ -1,7 +1,7 @@
 import { CardIndex, pickFinish } from './lib/match.js';
 import { DEFAULTS, CONDITIONS, money, priceText, dealMath, lineValue, nextMessage, readReply, parsePrice } from './lib/deal.js';
 import { readExport, applyImport, totals, linkSale, unlinkSale, buyDeal, uid } from './lib/ledger.js';
-import { KINDS } from './lib/supplies.js';
+import { KINDS, smallCoin, eachPrice } from './lib/supplies.js';
 import { REGIONS, TOPIC } from './lib/stores.js';
 import { toCSV } from './lib/csv.js';
 import { MAX_CHARS, PUSH_KEY, hookFrom, codeFrom, linkCode } from './lib/feedback.js';
@@ -30,7 +30,7 @@ const ui = { tab: 'deals', period: 'all', book: 'sales', text: '', ask: '', edit
 
 const get = f => fetch(`data/${f}`, { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error(f); return r.json(); });
 let meta = { fx: { USD: 1 } }, index = null, supplies = null, supErr = false, loadErr = false; const loaded = {};
-const $m = (n, o) => money(n, db.settings.currency, o), cents = n => n < 1 ? `${+(n * 100).toFixed(n < 0.1 ? 1 : 0)}${db.settings.region === 'UK' ? 'p' : 'c'}` : money(n, 'USD', { cents: true });
+const $m = (n, o) => money(n, db.settings.currency, o);
 async function needCards(ja) {
   meta = loaded.meta ??= await get('meta.json');
   loaded.en ??= await get('cards-en.json'); let fresh = !index;
@@ -187,7 +187,7 @@ const supRegion = () => REGIONS[db.settings.supRegion || db.settings.region] ? d
 function suppliesView() {
   if (supErr) return '<h1>Supplies</h1><p class="note b">Supply prices didn’t load. Check your connection and refresh.</p>';
   if (!supplies) return '<p class="wait">Loading supply prices…</p>';
-  const r = supRegion(), cur = REGIONS[r].cur, all = supplies.items.filter(i => i.region === r && i.stock), $s = n => money(n, cur, { cents: true });
+  const r = supRegion(), cur = REGIONS[r].cur, all = supplies.items.filter(i => i.region === r && i.stock), $s = n => money(n, cur, { cents: true }), cents = n => eachPrice(n, cur), coin = smallCoin(cur);
   const sales = all.filter(i => i.deal.sale).sort((a, b) => (a.deal.why === 'store') - (b.deal.why === 'store') || b.deal.off - a.deal.off), seen = new Set(), uniq = sales.filter(i => { const k = i.store + i.title; if (seen.has(k)) return false; seen.add(k); return true; });
   const st = supplies.status.filter(x => x.region === r), ago = Math.max(0, Math.round((Date.now() - Date.parse(supplies.checked)) / 6e4)), when = ago < 60 ? plural(ago, 'minute') : ago < 2880 ? plural(Math.round(ago / 60), 'hour') : plural(Math.round(ago / 1440), 'day');
   const best = k => all.filter(i => i.kind === k && i.count <= db.settings.maxPack).sort((a, b) => a.unit - b.unit)[0];
@@ -197,7 +197,7 @@ function suppliesView() {
 <div class="deal"><div class="stack"><section class="box"><h2 style="margin-bottom:6px">On sale now</h2>${uniq.length ? uniq.slice(0, ui.allSales ? 99 : 6).map(i => `<a class="sale" href="${esc(i.url)}" target="_blank" rel="noopener noreferrer">${pic(i)}<div><b class="t">${esc(i.title)}</b><span class="small mute">${esc([i.variant, i.store].filter(Boolean).join(' · '))}</span></div><div class="p"><b>${$s(i.price)}</b><div class="small mute"><s>${$s(i.deal.usual)}</s></div><span class="tag ${i.deal.why === 'store' ? '' : 'y'}">${i.deal.off}% off</span></div></a>`).join('') + (uniq.length > 6 && !ui.allSales ? `<button class="btn sm" data-act="all-sales" style="margin-top:12px">Show all ${uniq.length}</button>` : '') + `<p class="small mute" style="margin-top:14px">${uniq.some(i => i.deal.why === 'store') ? 'Grey discounts are the store’s own “was” price. Yellow ones are lower than what I’ve seen that store charge.' : 'Compared with what I’ve seen each store charge.'}</p>` : '<p class="mute">Nothing on sale right now. Turn on alerts and you’ll hear when something drops.</p>'}</section>
 <section class="box"><div class="row between"><h2>Cheapest each</h2><label class="small row" style="gap:8px">Packs up to <select data-ch="maxpack" style="width:auto;min-height:36px;padding:4px 8px">${[100, 200, 500, 1000, 10000].map(n => `<option value="${n}" ${n === +db.settings.maxPack ? 'selected' : ''}>${n.toLocaleString('en-US')}</option>`).join('')}</select></label></div>
 ${Object.entries(KINDS).map(([k, v]) => { const i = best(k); return i ? `<a class="sale" href="${esc(i.url)}" target="_blank" rel="noopener noreferrer">${pic(i)}<div><span class="small mute">${v.name}</span><b class="t">${esc(i.title)}</b><span class="small mute">${esc([i.store, i.variant].filter(Boolean).join(' · '))} · ${$s(i.price)} for ${i.count.toLocaleString('en-US')}</span></div><div class="p"><b>${cents(i.unit)}</b><div class="small mute">each</div></div></a>` : `<div class="sale"><div class="ph">–</div><div><span class="small mute">${v.name}</span><b class="t">None in stock at the stores I watch here</b></div><div></div></div>`; }).join('')}<p class="small mute" style="margin-top:14px">Prices are before delivery.</p></section></div>
-<div class="stack"><section class="box stack"><h2>What you’d save</h2><p class="mute small">Type what you pay for each now, in cents. Leave out anything you don’t use.</p><div class="grid2">${kit.map(x => `<label class="f">${KINDS[x.k].name.replace(/s$/, '')}<span class="hint">${x.b ? `Best now ${cents(x.b.unit)}` : 'No price now'}</span><input inputmode="decimal" data-ch="kit" data-k="${x.k}" value="${x.paid ?? ''}" placeholder="0"></label>`).join('')}<label class="f">Orders a month<span class="hint">&nbsp;</span><input inputmode="numeric" data-ch="orders" value="${db.settings.orders}"></label></div>
+<div class="stack"><section class="box stack"><h2>What you’d save</h2><p class="mute small">Type what you pay for each now, in ${coin.name}, so 5${coin.mark} is 5. Leave out anything you don’t use.</p><div class="grid2">${kit.map(x => `<label class="f">${KINDS[x.k].name.replace(/s$/, '')}<span class="hint">${x.b ? `Best now ${cents(x.b.unit)}` : 'No price now'}</span><input inputmode="decimal" data-ch="kit" data-k="${x.k}" value="${x.paid ?? ''}" placeholder="0"></label>`).join('')}<label class="f">Orders a month<span class="hint">&nbsp;</span><input inputmode="numeric" data-ch="orders" value="${db.settings.orders}"></label></div>
 ${used ? save1 > 0.0004 ? `<div class="sticker s"><span>Saved on every order</span><b>${cents(save1)}</b></div><p>${$s(save1 * db.settings.orders)} a month, ${$s(save1 * db.settings.orders * 12)} a year, before delivery.</p>` : '<p class="note g">You already pay less than the best price I can see.</p>' : ''}</section>
 <section class="box stack" id="alerts"><h2>Sale alerts on your phone</h2>${alertSteps(TOPIC(r), `Card supplies ${REGIONS[r].name}`)}</section>
 <section class="box stack gap8"><h3>Amazon, Walmart, Staples and Uline</h3><p class="small mute">They block price checkers like this one, so they aren’t watched. For Amazon, <a href="https://camelcamelcamel.com" target="_blank" rel="noopener noreferrer">CamelCamelCamel</a> sends price drop emails for free.</p></section></div></div>`;
