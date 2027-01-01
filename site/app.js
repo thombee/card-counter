@@ -61,7 +61,19 @@ const readyOffer = d => { const n = d.status === 'open' && d.turns?.at(-1)?.who 
 const live = d => d.status === 'open' && d.lines.length && d.lines.every(l => !l.cardId || cardOf(l)), worth = d => live(d) ? mathOf(d).market : d.market; // a deal set aside before prices loaded still shows its value
 const offerNote = (pct, s) => pct > s.max ? `Over your ${s.max}% limit` : '';
 const SEARCHES = [['Singles', 'pokemon card single'], ['Japanese singles', 'pokemon japanese card'], ['Graded', 'pokemon psa graded card']];
-const phoneSteps = () => { const a = /Android/i.test(navigator.userAgent), i = /iPhone|iPad|iPod/.test(navigator.userAgent); return a || i ? `<details open><summary>Quickest way on your phone</summary><ol class="steps small">${a ? '<li>Once only: open this page in Chrome, press the ⋮ menu, then <b>Add to Home screen</b> and <b>Install</b>.</li><li>On a listing, copy the title and price. Hold the home button or bar for Circle to Search and select the words, or take a screenshot and open it in Google Lens.</li>' : '<li>On a listing, take a screenshot and open it. Hold your finger on the title and price, then press <b>Copy</b>.</li>'}<li>Open Card Counter and press <b>Paste a listing</b>.</li>${a ? '<li>To keep the link too, press Share on the listing first and choose Card Counter.</li>' : ''}</ol></details>` : ''; };
+const phoneSteps = () => {
+  const i = /iPhone|iPad|iPod/.test(navigator.userAgent), phone = i || /Android/i.test(navigator.userAgent), s = db.settings;
+  const steps = [
+    `Once only: ${i ? 'open this page in Safari, press Share, then <b>Add to Home Screen</b>' : 'open this page in Chrome, press the ⋮ menu, then <b>Add to Home screen</b> and <b>Install</b>'}. If you saved deals somewhere else, like Facebook’s own browser, save a backup in <a href="#setup">Setup</a> there and restore it here.`,
+    'Save your searches on Marketplace and turn on their alerts, so Facebook tells you about new listings.',
+    `On a listing, copy the title and price. ${i ? 'Take a screenshot, open it, hold your finger on the words and press <b>Copy</b>.' : 'Hold the home button or bar for Circle to Search and select the words, or take a screenshot and open it in Google Lens.'}`,
+    `Open Card Counter and press <b>Paste a listing</b>. You get a ${s.open}% offer, and it says if the price is inside your ${s.upTo}% limit.`,
+    'For a graded card, press <b>Use recent sales</b> and paste its sales from PriceCharting or eBay. The last 10 are averaged. This works for any card.',
+    'Move the slider to the offer you want and press <b>Offer</b>. Then paste the message to the seller and send it.',
+    ...(i ? [] : ['To keep the link to a listing, press Share on it first and choose Card Counter.']),
+  ];
+  return `<details ${phone && !db.deals.length ? 'open' : ''}><summary>How to use it on your phone</summary><ol class="steps small">${steps.map(x => `<li>${x}</li>`).join('')}</ol></details><p class="small mute">Card Counter can’t scan Facebook or send offers for you, because Facebook’s rules don’t allow it.</p>`;
+};
 const findUrl = q => `https://www.facebook.com/marketplace/search/?query=${encodeURIComponent(q)}&sortBy=creation_time_descend`;
 function dealsView() {
   const d = db.draft, open = db.deals.filter(x => x.status === 'open'), done = db.deals.filter(x => x.status !== 'open'), sent = open.filter(x => x.turns?.at(-1)?.who === 'me'), todo = open.filter(x => !sent.includes(x));
