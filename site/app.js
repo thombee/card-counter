@@ -359,7 +359,7 @@ let news = [];
 async function showNews(force) {
   try { news = (await fetch(`updates.json?t=${Date.now()}`, { cache: 'no-store' }).then(r => r.json())).filter(u => u?.id && u.text); } catch { return; }
   const at = keep(SEEN), n = news.findIndex(u => u.id === at); if (!news.length || !hook() && !force) return; const list = news.slice(0, force ? Math.max(n, 1) : n < 0 ? 3 : n); if (!list.length) return;
-  $('#news').innerHTML = `<div class="note g"><div><b>Fixed since your last visit</b>${list.map(u => `<div>${esc(u.text)}</div>`).join('')}</div><button class="btn sm" data-act="news-ok">Got it</button></div>`; $('#news').hidden = false;
+  $('#news').innerHTML = `<div class="note g"><div><b>New since your last visit</b>${list.map(u => `<div>${esc(u.text)}</div>`).join('')}</div><button class="btn sm" data-act="news-ok">Got it</button></div>`; $('#news').hidden = false;
 }
 navigator.serviceWorker?.addEventListener('message', e => { if (e.data === 'new') location.reload(); });
 dlg.addEventListener('close', () => { if (rec) hush(); });
