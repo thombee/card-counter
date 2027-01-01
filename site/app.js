@@ -62,7 +62,7 @@ const live = d => d.status === 'open' && d.lines.length && d.lines.every(l => !l
 const offerNote = (pct, s) => pct > s.max ? `Over your ${s.max}% limit` : '';
 const SEARCHES = [['Singles', 'pokemon card single'], ['Japanese singles', 'pokemon japanese card'], ['Graded', 'pokemon psa graded card']];
 const phoneSteps = () => {
-  const i = /iPhone|iPad|iPod/.test(navigator.userAgent), phone = i || /Android/i.test(navigator.userAgent), s = db.settings;
+  const i = /iPhone|iPad|iPod/.test(navigator.userAgent), s = db.settings, open = keep('card-counter:guide') === 'open';
   const steps = [
     `Once only: ${i ? 'open this page in Safari, press Share, then <b>Add to Home Screen</b>' : 'open this page in Chrome, press the ⋮ menu, then <b>Add to Home screen</b> and <b>Install</b>'}. If you saved deals somewhere else, like Facebook’s own browser, save a backup in <a href="#setup">Setup</a> there and restore it here.`,
     'Save your searches on Marketplace and turn on their alerts, so Facebook tells you about new listings.',
@@ -72,7 +72,7 @@ const phoneSteps = () => {
     'Move the slider to the offer you want and press <b>Offer</b>. Then paste the message to the seller and send it.',
     ...(i ? [] : ['To keep the link to a listing, press Share on it first and choose Card Counter.']),
   ];
-  return `<details ${phone && !db.deals.length ? 'open' : ''}><summary>How to use it on your phone</summary><ol class="steps small">${steps.map(x => `<li>${x}</li>`).join('')}</ol></details><p class="small mute">Card Counter can’t scan Facebook or send offers for you, because Facebook’s rules don’t allow it.</p>`;
+  return `<section class="box" id="guide"><details ${open ? 'open' : ''}><summary>How to use it on your phone</summary><ol class="steps small">${steps.map(x => `<li>${x}</li>`).join('')}</ol><p class="small mute" style="margin-top:12px">Card Counter can’t scan Facebook or send offers for you, because Facebook’s rules don’t allow it.</p></details></section>`;
 };
 const findUrl = q => `https://www.facebook.com/marketplace/search/?query=${encodeURIComponent(q)}&sortBy=creation_time_descend`;
 function dealsView() {
@@ -80,13 +80,13 @@ function dealsView() {
   const list = (l, title) => l.length ? `<section class="box stack"><h2>${title}</h2><div class="list">${l.slice().reverse().slice(0, 30).map(x => `<div class="li"><div><b>${esc(live(x) ? dealName(x) : x.title)}</b><div class="small mute">${x.status === 'bought' ? `Bought for ${$m(x.paid)}` : x.status === 'passed' ? 'Passed' : `${worth(x) ? `Worth ${$m(worth(x))}` : 'No price yet'}, ${x.ask != null ? `asking ${$m(x.ask)}` : 'no asking price'}${readyOffer(x)}`} · ${niceDate(x.created)}</div></div><div class="row">${x.status === 'open' ? `<button class="btn sm" data-act="deal-open" data-id="${x.id}">${todo.includes(x) ? 'Review' : 'Open'}</button>` : ''}<button class="link small" data-act="deal-del" data-id="${x.id}">Remove</button></div></div>`).join('')}</div></section>` : '';
   if (!d || ui.edit) return `
 <div class="head"><div><h1>What’s it worth, and what should you offer?</h1><p class="sub">Paste a Marketplace listing or type the cards. You’ll get today’s TCGplayer market price, an offer to open with and the most you should pay.</p></div></div>
-<div class="deal"><form class="box stack" data-form="price">
+${ui.edit ? '' : phoneSteps()}<div class="deal"><form class="box stack" data-form="price">
 ${db.link && !ui.edit ? '<p class="note g">Listing link saved. Now copy its title and price, then press Paste a listing.</p>' : ''}<label class="f">The listing, or one card per line<textarea name="text" rows="6" placeholder="Charizard ex 151 199/165 NM&#10;2x Pikachu 58/102 LP&#10;800 bulk commons" required>${esc(ui.text)}</textarea></label>
 <label class="f">Asking price <span class="money"><i>${money(0, db.settings.currency)[0]}</i><input name="ask" inputmode="decimal" autocomplete="off" placeholder="Leave empty if they haven’t said" value="${esc(ui.ask)}"></span></label>
 <div class="row"><button class="btn main" type="submit">Price it</button>${ui.edit ? '<button class="btn" type="button" data-act="edit-cancel">Cancel</button>' : '<button class="btn" type="button" data-act="paste">Paste a listing</button>'}<button class="link" type="button" data-act="photos">I only have photos</button></div>
 </form>
 <div class="stack">${d ? '' : `<section class="box stack gap8"><h3>Try one</h3>${EXAMPLES.map((e, i) => `<button class="btn" style="justify-content:start;text-align:left;white-space:normal" data-act="try" data-i="${i}">${esc(e.name)}</button>`).join('')}</section>`}
-<section class="box stack gap8"><h3>Newest on Marketplace</h3><div class="row">${SEARCHES.map(([n, q]) => `<a class="btn sm" href="${esc(findUrl(q))}" target="_blank" rel="noopener noreferrer">${n}</a>`).join('')}</div><p class="mute small">Opens Facebook near the location you set there. Copy a listing’s title and price back here to get an offer.</p>${phoneSteps()}<p class="mute">On a computer, the Marketplace helper for Chrome puts these prices on listings while you scroll, and can alert you to good ones.</p><a class="link" href="#setup-helper">Set up the helper</a></section></div></div>
+<section class="box stack gap8"><h3>Newest on Marketplace</h3><div class="row">${SEARCHES.map(([n, q]) => `<a class="btn sm" href="${esc(findUrl(q))}" target="_blank" rel="noopener noreferrer">${n}</a>`).join('')}</div><p class="mute small">Opens Facebook near the location you set there. Copy a listing’s title and price back here to get an offer.</p><p class="mute">On a computer, the Marketplace helper for Chrome puts these prices on listings while you scroll, and can alert you to good ones.</p><a class="link" href="#setup-helper">Set up the helper</a></section></div></div>
 ${list(todo, 'Offers to review')}${list(sent, 'Waiting for a reply')}${list(done, 'Finished deals')}`;
 
   const m = mathOf(d), s = db.settings, vs = d.lines.length === 1 && d.lines[0].sales && !d.bulk ? 'recent sales' : 'market', unsure = d.lines.filter(l => !l.cardId && l.manual == null), noCond = d.lines.filter(l => l.cardId && l.manual == null && !l.conditionSaid).length;
@@ -405,6 +405,7 @@ const changes = {
   async restore(e) { try { const d = JSON.parse(await e.files[0].text()); if (d.v !== 1 || !d.settings || !Array.isArray(d.sales) || !Array.isArray(d.stock) || !Array.isArray(d.expenses) || !Array.isArray(d.deals)) throw 0; demo = false; const before = JSON.stringify(mine); db = mine = tidy(d); save(); render(); toast('Backup restored', () => { db = mine = JSON.parse(before); save(); render(); }); } catch { toast('That isn’t a Card Counter backup.'); } return false; },
 };
 document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b && acts[b.dataset.act]) { if (b.type !== 'submit' || !b.closest('dialog') || b.dataset.act) e.preventDefault(); acts[b.dataset.act](b); } });
+document.addEventListener('click', e => { const d = e.target.closest('#guide summary')?.parentElement; if (d) keep('card-counter:guide', d.open ? 'closed' : 'open'); }); // d.open is still the old state here
 document.addEventListener('change', e => { const h = changes[e.target.dataset?.ch]; if (!h) return; const r = h(e.target); if (r === false || r instanceof Promise) return; save(); keepFocus(render); });
 document.addEventListener('submit', e => { const f = e.target.dataset.form; if (!f) return; e.preventDefault(); const d = Object.fromEntries(new FormData(e.target)); if (f === 'price' && d.text.trim()) startDeal(d.text, d.ask); if (f === 'reply' && d.r.trim()) { delete db.draft.pct; db.draft.turns.push(readReply(d.r.trim())); save(); render(); } });
 document.addEventListener('error', e => { if (e.target.dataset?.fallback !== undefined) { const p = document.createElement('div'); p.className = 'ph'; p.textContent = '?'; e.target.replaceWith(p); } }, true);
