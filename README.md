@@ -4,12 +4,12 @@ Helps someone who resells Pokémon cards decide what to pay, see what they reall
 
 **Live: <https://thombee.github.io/card-counter/>**
 
-- **Deals** prices a pasted listing or card list from TCGplayer market prices, gives an opening offer and a ceiling (70 to 75% of market by default), and writes each message as the seller replies. A slider sets the offer. A person sends every message.
+- **Deals** prices a pasted listing or card list from TCGplayer market prices, gives an opening offer and a ceiling (70 to 75% of market by default), and writes each message as the seller replies. A slider sets the offer. Installed on Android, it takes listings from the Share menu, and any card can be priced from its last 10 pasted sales. A person sends every message.
 - **Profit** reads eBay, Shopify and SortSwift exports and shows money tied up in cards, revenue, net profit and what's safe to spend.
 - **Supplies** checks 18 stores every three hours for toploaders, sleeves, team bags, mailers and labels.
 - **Marketplace helper** is a Chrome extension that puts the same prices on Facebook Marketplace photos.
 
-Everything a person enters stays in their browser (`localStorage`, key `card-counter:v1`). There is no server and no account.
+Everything a person enters stays in their browser (`localStorage`, key `card-counter:v1`). There is no server and no account. `sw.js` moves a shared listing behind the `#` so it isn't sent to the web server.
 
 ## Work on it
 

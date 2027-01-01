@@ -1,6 +1,6 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
 import { CardIndex } from '../site/lib/match.js';
-import { DEFAULTS, parseText, priceText, dealMath, nextMessage, readReply, parsePrice, money, moveOffers, offerRange, soldSearch } from '../site/lib/deal.js';
+import { DEFAULTS, parseText, priceText, dealMath, nextMessage, readReply, parsePrice, money, moveOffers, offerRange, soldSearch, readShare, readSales } from '../site/lib/deal.js';
 const ix = new CardIndex({ data: JSON.parse(fs.readFileSync(new URL('./fixtures/cards.json', import.meta.url))), lang: 'en' }), fx = { USD: 1, AUD: 1.5 };
 test('prices', () => { assert.equal(parsePrice('AU$1,250'), 1250); assert.equal(parsePrice('$1.5k'), 1500); assert.equal(parsePrice('£40.50'), 40.5); assert.equal(parsePrice('hello'), null); assert.equal(money(1234), '$1,234'); assert.equal(money(-5.5), '−$5.50'); });
 test('a pasted Marketplace listing', () => { const p = parseText('Charizard ex 151 199/165\n$300\nListed 2 days ago in Newtown, NSW\nDetails\nCondition\nUsed - like new\nMessage seller'); assert.equal(p.ask, 300); assert.equal(p.items.length, 1); assert.equal(p.items[0].text, 'Charizard ex 151 199/165'); });
@@ -20,3 +20,17 @@ test('saved data on the old starting offer moves to 70%, and chosen numbers stay
 test('a chosen offer is used, but never above what they want or under the last offer', () => { const offers = { open: 210, target: 210, max: 225 }; assert.equal(nextMessage({ ask: 300, offers, chosen: 260 }).price, 260); assert.match(nextMessage({ ask: 300, offers, chosen: 260 }).text, /\$260/); assert.equal(nextMessage({ ask: 240, offers, chosen: 260 }).price, 240); assert.equal(nextMessage({ ask: 300, offers, chosen: 150, turns: [{ who: 'me', price: 210 }, readReply('no')] }).price, 210); });
 test('the slider stays between the last offer and what they want', () => { const r = offerRange({ market: 300, ask: 290, price: 210 }); assert.deepEqual(r, { min: 30, max: 97, at: 70 }); const t = offerRange({ market: 300, ask: 290, price: 220, turns: [{ who: 'me', price: 210 }, readReply('250?')] }); assert.ok(300 * t.min / 100 > 210); assert.equal(t.max, 84); assert.equal(offerRange({ market: 300, ask: 400, price: 210 }).max, 100); });
 test('PriceCharting searches drop the grade, condition and second half of the number', () => { assert.equal(soldSearch({ name: 'Umbreon VMAX (Alternate Art Secret)', number: '215/203', lang: 'en' }), 'Umbreon VMAX 215'); assert.equal(soldSearch({ name: 'Pikachu', number: '025/165', lang: 'ja' }), 'Pikachu 25 Japanese'); assert.equal(soldSearch(null, 'Charizard base set 4/102 PSA 9'), 'Charizard base set 4'); });
+test('a listing copied from the Facebook app keeps its price and only its card', () => {
+  const whole = priceText('Charizard ex 199/165\nAU$480 · In stock\nListed 3 hours ago in Newtown, NSW\nMessage\nDetails\nCondition\nUsed – like new\nDescription\nNear mint, pulled last week. Pickup Newtown or post $12\nSeller information', ix); assert.equal(whole.ask, 480); assert.deepEqual(whole.lines.map(l => l.text), ['Charizard ex 199/165']);
+  const p = parseText('9:41\nCharizard ex 199/165\n$480 $550\nSydney NSW\nHi, is this available?\nSend'); assert.equal(p.ask, 480); assert.equal(p.items.length, 1);
+  assert.equal(parseText('Charizard ex 199/165 $480').ask, 480); assert.equal(parseText('Charizard ex 199/165 $480\nMew ex 205/165 $50').ask, null); });
+test('a typed list keeps cards it cannot match', () => assert.equal(priceText('Charizard ex 199/165\nZzyzx qqq', ix).lines.length, 2));
+test('shared text and links', () => {
+  assert.deepEqual(readShare({ text: 'Charizard ex 199/165 $480 https://www.facebook.com/marketplace/item/123/' }), { text: 'Charizard ex 199/165 $480', url: 'https://www.facebook.com/marketplace/item/123/' });
+  assert.deepEqual(readShare({ title: 'Marketplace', text: 'https://www.facebook.com/share/1AbC/' }), { text: '', url: 'https://www.facebook.com/share/1AbC/' });
+  assert.equal(readShare({ url: 'https://evil.example/www.facebook.com/marketplace/' }).url, null); assert.deepEqual(readShare({}), { text: '', url: null }); });
+test('the last 10 sales, newest first, without page clutter or postage', () => {
+  const rows = Array.from({ length: 12 }, (_, i) => `2026-12-${String(i + 1).padStart(2, '0')}\tCharizard ex #199 PSA 10 [eBay]\t$${100 + i * 10}.00`).join('\n'), r = readSales(`PSA 10 $999.00\n${rows}\nMore cards $5.00`);
+  assert.deepEqual([r.n, r.low, r.high, r.average, r.currency], [10, 120, 210, 165, 'USD']);
+  const e = readSales('Sold  28 Dec 2026\nCharizard ex 199/165\nAU $480.00\n+AU $12.00 postage\nSold 27 Dec 2026\nCharizard\nAU $1,520.00\nFree postage'); assert.deepEqual([e.n, e.average, e.currency], [2, 1000, 'AUD']);
+  assert.deepEqual([readSales('Dec 3, 2026 card $10.50').average, readSales('$10\n$20').average, readSales('no prices')], [10.5, 15, null]); });

@@ -15,15 +15,18 @@ export function parsePrice(s) {
   const m = /(?:AU|US|NZ|CA|A|C)?[$£€]\s*(\d{1,3}(?:[, ]\d{3})+|\d+)(\.\d{1,2})?\s*(k\b)?/i.exec(s) || /^\s*(\d{1,3}(?:,\d{3})+|\d+)(\.\d{1,2})?\s*(k\b)?\s*$/i.exec(s);
   return m ? Number(m[1].replace(/[, ]/g, '') + (m[2] || '')) * (m[3] ? 1000 : 1) : null;
 }
-const SKIP = /^(listed\b|condition\b|details\b|description\b|message\b|send\b|save\b|share\b|seller (information|details)|see (more|less|translation)|marketplace|location is approximate|joined facebook|hello, is this|is this (still )?available|used\b.{0,20}$|new\b$|today'?s picks|sponsored|https?:|\d+ (km|mi|miles) away|pick ?up|cash only|no (holds|swaps|trades)|(more|other) .{0,12}(available|listings)|price\b.{0,20}$|brand\b|category\b|about this)/i;
+const SKIP = /^(listed\b|condition\b|details\b|description\b|message\b|send\b|save\b|share\b|seller (information|details)|see (more|less|translation)|marketplace|location is approximate|joined facebook|hello, is this|is this (still )?available|used\b.{0,20}$|new\b$|today'?s picks|sponsored|https?:|\d+ (km|mi|miles) away|pick ?up|cash only|no (holds|swaps|trades)|(more|other) .{0,12}(available|listings)|price\b.{0,20}$|brand\b|category\b|about this|(hi|hey|hello)\b.{0,12}\bis (this|it)\b|free$|in stock$|\d{1,2}:\d{2}$|[45]g$|.{2,40}\b(nsw|vic|qld|tas)$)/i;
+// Lines only a whole copied listing has, as opposed to a typed card list.
+const PASTED = /^\s*(listed (\d|a|an|over|about|just|in)\b|details|seller (information|details)|send seller a message|joined facebook)/im;
 
 /** One card per line, or a pasted listing. */
 export function parseText(text) {
   const lines = text.split(/\r?\n|;|•/).map(s => s.replace(/^[\s\-*·–]+|\s+$/g, '')).filter(Boolean);
-  let ask = null, bulk = 0; const items = [];
+  let ask = null, bulk = 0, tail = null; const items = [];
   for (let line of lines) {
     const only = /^(asking|ask|price|total|firm|obo)?[:\s]*(?:AU|US|NZ|CA|A|C)?[$£€]\s*[\d,.]+k?\s*(aud|usd|nzd|cad|gbp|eur|obo|ono|firm|each|total|neg\w*)?\.?$/i.test(line);
-    if (only) { ask ??= parsePrice(line); continue; }
+    const shown = /^(?:AU|US|NZ|CA|A|C)?[$£€]\s*[\d,.]+\s*(·.*|(?:AU|US|NZ|CA|A|C)?[$£€]\s*[\d,.]+)$/i.test(line); // "AU$480 · In stock", or a new price beside the old one
+    if (only || shown) { ask ??= parsePrice(line); continue; }
     if (SKIP.test(line)) continue;
     const said = /\b(?:asking|ask|want|after|for|price)\s*:?\s*((?:AU|US|A|C)?[$£€]\s*[\d,.]+)/i.exec(line);
     if (said && ask == null) ask = parsePrice(said[1]);
@@ -32,10 +35,12 @@ export function parseText(text) {
     let qty = 1;
     const q = /^(\d{1,3})\s*[x×]\s+/i.exec(line) || /^[x×](\d{1,3})\s+/i.exec(line) || /\s[x×]\s?(\d{1,3})(?=\s|$|,|\))/i.exec(line) || /^\(?(\d{1,2})\)\s+/.exec(line) || /^(\d{1,2})\s+(?=[a-z]{3})/i.exec(line);
     if (q) { qty = Number(q[1]) || 1; line = line.replace(q[0], ' ').trim(); }
+    const own = /(?:AU|US|A|C)?[$£€]\s*[\d,.]+\s*$/i.exec(line); if (own) tail = parsePrice(own[0]);
     line = line.replace(/[\-–,|]?\s*(?:asking|ask|for)?\s*(?:AU|US|A|C)?[$£€]\s*[\d,.]+\s*$/i, '').trim();
     if (line.length < 3 || !/[a-z]{2}/i.test(line)) continue;
     items.push({ text: line, qty, condition: readCondition(line) });
   }
+  if (ask == null && items.length === 1 && items[0].qty === 1 && !bulk) ask = tail; // one card with its price on the same line
   return { ask, bulk, items };
 }
 
@@ -48,7 +53,7 @@ export function priceText(text, index) {
     return { ...it, status: r.status, grade: r.grade, flags: r.finish, options: r.options.map(c => c.id), cardId: card?.id ?? null, finish: card ? pickFinish(card, r.finish) : null, condition: it.condition || 'NM', conditionSaid: !!it.condition };
   });
   // Prose around a card list matches nothing; keep it out of the way unless it's all there is.
-  const real = lines.filter(l => l.status !== 'none' || l.text.split(/\s+/).length <= 9);
+  const pasted = PASTED.test(text) && lines.some(l => l.status !== 'none'), real = lines.filter(l => l.status !== 'none' || !pasted && l.text.split(/\s+/).length <= 9);
   return { ask: p.ask, bulk: p.bulk, lines: real.length ? real : lines.slice(0, 1) };
 }
 
@@ -77,6 +82,33 @@ export function dealMath({ lines, bulk = 0, ask }, index, s, fx) {
 export function soldSearch(card, text = '') {
   const t = card ? `${card.name.replace(/\s*[([].*/, '')} ${card.number || ''}${card.lang === 'ja' ? ' Japanese' : ''}` : text.replace(/\b(psa|cgc|bgs|sgc|ace|tag|beckett)\s*(gem mint|gem|mint|graded)?\s*(10|[1-9](\.5)?)\b|\b(near mint|nm|lp|mp|hp|dmg)\b/gi, ' ');
   return t.replace(/([a-z]{0,4}\d+[a-z]?)\s*\/\s*[a-z]{0,4}\d+/gi, '$1').replace(/(^|\s)0+(?=\d)/g, '$1').replace(/\s+/g, ' ').trim();
+}
+
+const LISTING = /^https:\/\/(www|web|m)\.facebook\.com\/(marketplace|share)\//;
+export const listingUrl = u => typeof u === 'string' && LISTING.test(u) ? u : null;
+/** What another app shared or someone copied -> the listing's words and its link. Facebook often shares only the link. */
+export function readShare({ title, text, url } = {}) {
+  const all = [title, text, url].filter(s => typeof s === 'string' && s).join('\n').slice(0, 5000), links = all.match(/https?:\/\/\S+/g) || [];
+  const lines = all.replace(/https?:\/\/\S+/g, ' ').split(/\r?\n/).map(s => s.trim()).filter(s => s && !/\b(on|from) facebook\b|^facebook$|^marketplace\b/i.test(s));
+  const words = [...new Set(lines)].join('\n');
+  return { text: /[a-z]{3}/i.test(words) ? words : '', url: links.map(listingUrl).find(Boolean) || null };
+}
+
+const MONTH = 'jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec';
+const DATED = new RegExp(`\\b(20\\d\\d)-(\\d\\d)-(\\d\\d)\\b|\\b(\\d{1,2})\\s+(${MONTH})[a-z]*\\.?,?\\s+(20\\d\\d)|\\b(${MONTH})[a-z]*\\.?\\s+(\\d{1,2}),?\\s+(20\\d\\d)|(\\+|\\bwas:?)?\\s*((?:AU|US|NZ|CA|A|C)?\\s?[$£€]\\s*\\d[\\d,]*(?:\\.\\d{1,2})?)(\\s*(?:postage|shipping|delivery))?`, 'gi');
+/** The last 10 sales in text copied from PriceCharting or eBay sold. With dates, each date takes the one price after it, so page clutter and postage drop out. */
+export function readSales(text, last = 10) {
+  const all = []; let date = null;
+  for (const m of text.slice(0, 200000).matchAll(DATED)) {
+    const mon = m[5] || m[7];
+    if (m[1]) date = `${m[1]}-${m[2]}-${m[3]}`;
+    else if (mon) date = `${m[6] || m[9]}-${String(MONTH.split('|').indexOf(mon.toLowerCase()) + 1).padStart(2, '0')}-${(m[4] || m[8]).padStart(2, '0')}`;
+    else if (!m[10] && !m[12]) { const price = parsePrice(m[11].replace(/\s/g, '')); if (price > 0) { all.push({ date, price }); date = null; } }
+  }
+  const dated = all.filter(x => x.date), use = (dated.length ? dated.sort((a, b) => b.date.localeCompare(a.date)) : all).slice(0, last), p = use.map(x => x.price);
+  const mark = /\b(AU|US|NZ|CA|A|C)\s?\$/i.exec(text)?.[1].toUpperCase();
+  const currency = mark ? { AU: 'AUD', A: 'AUD', US: 'USD', NZ: 'NZD', CA: 'CAD', C: 'CAD' }[mark] : /£/.test(text) ? 'GBP' : /€/.test(text) ? 'EUR' : 'USD';
+  return p.length ? { n: p.length, average: p.reduce((a, b) => a + b, 0) / p.length, low: Math.min(...p), high: Math.max(...p), currency } : null;
 }
 
 /** How far the offer slider goes: never under the last offer, over what they want, or over market. */
