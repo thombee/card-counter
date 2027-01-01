@@ -1,6 +1,6 @@
 // One Marketplace listing -> the short label shown on its photo.
 import { pickFinish } from './match.js';
-import { money } from './deal.js';
+import { money, roundOffer } from './deal.js';
 export function evaluate({ title, price }, index, s, fx) {
   const r = index.find(title), rate = fx[s.currency] || 1, $ = n => money(n, s.currency);
   if (r.status === 'none') return null;
@@ -13,5 +13,6 @@ export function evaluate({ title, price }, index, s, fx) {
   const pct = Math.round(price / m * 100);
   // $1 and $1,234 are how sellers say "make an offer".
   if (price <= 5 && m > 20 || pct < 15 || price === 1234 || price === 12345) return { ...base, pct, tone: 'plain', label: `Worth ${$(m)}, price looks like a placeholder` };
-  return { ...base, pct, tone: pct <= s.max ? 'good' : pct <= 100 ? 'ok' : 'over', label: `${pct}% of ${$(m)}` };
+  const offer = $(Math.min(price, roundOffer(m * s.open / 100)));
+  return { ...base, pct, tone: pct <= s.max ? 'good' : pct <= s.upTo ? 'ok' : 'over', offer, label: `${pct}% of ${$(m)}${pct <= s.upTo ? `, offer ${offer}` : ''}` };
 }

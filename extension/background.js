@@ -45,8 +45,8 @@ async function alertNew(tabId, items, results) {
   const seen = new Set(watch.seen || []), fresh = items.filter(i => !seen.has(i.id)); fresh.forEach(i => seen.add(i.id));
   await store.set({ watch: { ...watch, pending: 0, ready: true, last: Date.now(), seen: [...seen].slice(-1500) } });
   if (!watch.ready) return; // the first look only learns what's already there
-  for (const i of fresh.filter(i => results[i.id]?.tone === 'good').slice(0, 5)) {
-    const r = results[i.id], url = `https://www.facebook.com/marketplace/item/${i.id}/`, title = `${r.asking}: ${r.name}`, message = `${r.pct}% of market (${r.market}). ${i.place || ''}`.trim();
+  for (const i of fresh.filter(i => /good|ok/.test(results[i.id]?.tone)).slice(0, 5)) {
+    const r = results[i.id], url = `https://www.facebook.com/marketplace/item/${i.id}/`, title = `${r.asking}: ${r.name}`, message = `${r.pct}% of market (${r.market}). Offer ${r.offer}. ${i.place || ''}`.trim();
     chrome.notifications.create(`item-${i.id}`, { type: 'basic', iconUrl: 'icons/128.png', title, message });
   }
 }

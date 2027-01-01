@@ -4,7 +4,7 @@ Helps someone who resells Pokémon cards decide what to pay, see what they reall
 
 **Live: <https://thombee.github.io/card-counter/>**
 
-- **Deals** prices a pasted listing or card list from TCGplayer market prices, gives an opening offer and a ceiling (65 to 75% of market by default), and writes each message as the seller replies. A person sends every message.
+- **Deals** prices a pasted listing or card list from TCGplayer market prices, gives an opening offer and a ceiling (70 to 75% of market by default), and writes each message as the seller replies. A slider sets the offer. A person sends every message.
 - **Profit** reads eBay, Shopify and SortSwift exports and shows money tied up in cards, revenue, net profit and what's safe to spend.
 - **Supplies** checks 18 stores every three hours for toploaders, sleeves, team bags, mailers and labels.
 - **Marketplace helper** is a Chrome extension that puts the same prices on Facebook Marketplace photos.

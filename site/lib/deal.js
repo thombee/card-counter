@@ -1,7 +1,9 @@
 // Reads a listing or a card list, prices it, and works out what to offer.
 import { isLot, pickFinish, readCondition } from './match.js';
 
-export const DEFAULTS = { currency: 'USD', open: 65, target: 70, max: 75, bulk: 0.02, feePct: 13.25, feeFixed: 0.4, post: 1.5, cond: { NM: 1, LP: 0.85, MP: 0.7, HP: 0.5, DMG: 0.3 } };
+export const DEFAULTS = { currency: 'USD', open: 70, target: 70, max: 75, upTo: 120, offerV: 2, bulk: 0.02, feePct: 13.25, feeFixed: 0.4, post: 1.5, cond: { NM: 1, LP: 0.85, MP: 0.7, HP: 0.5, DMG: 0.3 } };
+/** Opening offers used to start at 65%. Moves anyone still on those starting numbers to 70%, once, and leaves numbers they chose alone. */
+export const moveOffers = s => s.offerV ? s : { ...s, offerV: 2, ...(s.open === 65 && s.target === 70 && s.max === 75 ? { open: 70 } : {}) };
 export const CONDITIONS = ['NM', 'LP', 'MP', 'HP', 'DMG'];
 const SYMBOL = { AUD: '$', USD: '$', CAD: '$', NZD: '$', GBP: '£', EUR: '€' };
 export const money = (n, cur = 'USD', { cents } = {}) => {
@@ -71,23 +73,37 @@ export function dealMath({ lines, bulk = 0, ask }, index, s, fx) {
   return { vals, market, missing, pct, offers, costs, clear: price => market - costs - price, verdict };
 }
 
-/** The next message to send, given everything the seller has said so far. */
-export function nextMessage({ ask, offers, name, turns = [], currency }) {
+/** What to type into PriceCharting. It lists cards by name and the first half of the number, and shows every grade on one page. */
+export function soldSearch(card, text = '') {
+  const t = card ? `${card.name.replace(/\s*[([].*/, '')} ${card.number || ''}${card.lang === 'ja' ? ' Japanese' : ''}` : text.replace(/\b(psa|cgc|bgs|sgc|ace|tag|beckett)\s*(gem mint|gem|mint|graded)?\s*(10|[1-9](\.5)?)\b|\b(near mint|nm|lp|mp|hp|dmg)\b/gi, ' ');
+  return t.replace(/([a-z]{0,4}\d+[a-z]?)\s*\/\s*[a-z]{0,4}\d+/gi, '$1').replace(/(^|\s)0+(?=\d)/g, '$1').replace(/\s+/g, ' ').trim();
+}
+
+/** How far the offer slider goes: never under the last offer, over what they want, or over market. */
+export function offerRange({ market, ask, turns = [], price }) {
+  const last = Math.max(0, ...turns.filter(t => t.who === 'me' && t.price != null).map(t => t.price)), theirs = turns.filter(t => t.who === 'them' && t.price != null).at(-1)?.price ?? ask;
+  let min = 30; if (last) for (min = 1; min < 100 && roundOffer(market * min / 100) <= last;) min++;
+  const max = Math.min(100, theirs != null ? Math.ceil(theirs / market * 100) : 100);
+  return { min, max, at: Math.min(max, Math.max(min, Math.round(price / market * 100))) };
+}
+
+/** The next message to send, given everything the seller has said so far. `chosen` is a price the person picked instead of the suggested one. */
+export function nextMessage({ ask, offers, name, turns = [], currency, chosen }) {
   const $ = n => money(n, currency);
   const theirs = turns.filter(t => t.who === 'them' && t.price != null).map(t => t.price);
   const mine = turns.filter(t => t.who === 'me' && t.price != null).map(t => t.price);
   const theirPrice = theirs.length ? theirs.at(-1) : ask;
   const lastOffer = mine.length ? Math.max(...mine) : null;
   const last = turns.filter(t => t.who === 'them').at(-1);
-  const thing = name || 'the cards';
+  const thing = name || 'the cards', pick = p => chosen == null ? p : Math.min(Math.max(chosen, lastOffer ?? 0), theirPrice ?? Infinity);
   if (last?.kind === 'yes') { const p = last.price ?? mine.at(-1) ?? theirPrice; return { kind: 'agree', price: p, text: `Great, ${$(p)} it is. When and where suits you for pickup? I'll bring cash.` }; }
   if (theirPrice != null && theirPrice <= (lastOffer ?? 0)) return { kind: 'agree', price: theirPrice, text: `Deal, ${$(theirPrice)} works. When and where suits you for pickup?` };
   if (theirPrice != null && theirPrice <= offers.target && (mine.length || theirPrice <= offers.open)) return { kind: 'agree', price: theirPrice, text: `${$(theirPrice)} works for me. When and where suits you for pickup? I'll bring cash.` };
-  if (!mine.length) { const p = theirPrice != null ? Math.min(offers.open, theirPrice) : offers.open; return { kind: 'offer', price: p, text: `Hi, is ${thing} still available? Could you do ${$(p)}? I can pay cash and pick up.` }; }
+  if (!mine.length) { const p = pick(theirPrice != null ? Math.min(offers.open, theirPrice) : offers.open); return { kind: 'offer', price: p, text: `Hi, is ${thing} still available? Could you do ${$(p)}? I can pay cash and pick up.` }; }
   if (theirPrice != null && theirs.length && theirPrice <= offers.max) return { kind: 'agree', price: theirPrice, text: `${$(theirPrice)} works for me. When and where suits you for pickup? I'll bring cash.` };
   const ladder = [roundOffer((offers.target + offers.max) / 2), offers.max].filter(p => p > lastOffer);
   if (ladder.length) {
-    const p = ladder[0];
+    const p = pick(ladder[0]);
     return { kind: 'offer', price: p, text: mine.length === 1 ? `Thanks for getting back to me. How about ${$(p)}, cash today?` : `I can stretch to ${$(p)} cash and pick up today. That's my best.` };
   }
   return { kind: 'walk', price: null, text: `Thanks for your time. ${$(lastOffer)} is as high as I can go. If it's still here later on, please send me a message.` };
